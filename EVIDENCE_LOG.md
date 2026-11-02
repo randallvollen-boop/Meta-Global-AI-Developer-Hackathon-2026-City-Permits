@@ -336,3 +336,8 @@ Defect found: the 8266 demo stopped during the full test run (likely a process-m
 - Source inspection: held-form hints were flex children, making their wrappers determine the desktop row height and width. They are below the row now, and both related controls retain their `aria-describedby` links.
 - Source inspection: feedback markup hid every persisted outcome, so non-success feedback depended on script timing. Refused, denied, and error results now render visible; the existing client opens each non-success outcome once per audit event.
 - Local checks: `node --check src/acme_city/static/app.js`; `node --check src/acme_city/static/property.js`; and `python -m compileall -q src tests/unit/test_portal_form.py tests/unit/test_stylesheet_scopes.py tests/integration/test_presubmit.py` exited 0. The focused `pytest --collect-only` command collected 86 tests. Focused test execution and browser tests did not complete in this sandbox, so no test-pass claim is made.
+## 2026-11-02 — Retest item 1 evidence
+
+- Before the template change, `uv run pytest tests/unit/test_portal_form.py::test_a_held_submit_returns_to_the_presubmit_panel -q` failed because the held response rendered a `data-testid="presubmit-panel"` element without an id.
+- After the template change, `uv run pytest tests/unit/test_portal_form.py -q` passed: 20 passed in 8.13s. It covers the held 422 response, the panel id, and the matching action fragment.
+- `tests/browser/test_presubmit_browser.py::test_a_held_submit_returns_to_the_presubmit_panel_in_the_viewport` was added but not run: browser execution is unavailable in this sandbox.
