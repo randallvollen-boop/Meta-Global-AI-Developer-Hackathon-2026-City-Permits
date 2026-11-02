@@ -49,6 +49,8 @@ from acme_city.core.errors import AcmeError
 from acme_city.fixtures.loader import FixtureBundle
 from acme_city.fixtures.reset import ENVIRONMENT_ID, reset_demo
 from acme_city.fixtures.steward_assist_demo import seed_steward_assistant_demo
+from acme_city.gis.matching import ParcelMatchService
+from acme_city.persistence.models import permit
 from acme_city.persistence.models.governance import DemoEnvironment
 from acme_city.persistence.session import (
     current_revision,
@@ -56,6 +58,7 @@ from acme_city.persistence.session import (
     initialize_database,
     transaction,
 )
+from acme_city.portal_intake import generated
 from acme_city.portal_intake.generated import MAX_GENERATED_PER_CALL
 from acme_city.portal_intake.schemas import IntakeSubmitResult
 from acme_city.portal_intake.service import IntakeService
@@ -160,6 +163,59 @@ def create_generated_cases(
     )
 
 
+def confirm_clean_generated_parcels(
+    session: Session,
+    *,
+    count: int,
+    seed: int,
+    settings: Settings,
+    results: list[IntakeSubmitResult],
+) -> int:
+    """Confirm generated clean examples so the demo shows recommendations.
+
+    Generated intake records are not protected scenario fixtures. The clean
+    examples present a completed fictional property review, while the other
+    generated outcomes retain their ordinary intake and review paths.
+    """
+    from acme_city.agents.intake import service_actor
+
+    batch = generated.generate_outcomes(seed, count, nonce=generated_nonce(seed))
+    if len(batch) != len(results):
+        raise RuntimeError("the generated intake results do not match their batch")
+    steward = service_actor(session, "persona_data_steward")
+    reviewer = service_actor(session, "persona_permit_reviewer")
+    parcels = ParcelMatchService(session, settings=settings)
+    confirmed = 0
+    for item, result in zip(batch, results, strict=True):
+        if (
+            item.outcome != "clean_approve"
+            or result.status != "created"
+            or not result.application_id
+        ):
+            continue
+        application = session.get(permit.Application, result.application_id)
+        if application is None:
+            raise RuntimeError("a generated clean case was not stored")
+        located = parcels.locate(application, steward)
+        if located.kind != "proposed":
+            raise RuntimeError("a generated clean case did not produce a parcel proposal")
+        approved = parcels.decide_link(
+            application.id,
+            decision="approve",
+            reason="seeded clean sample uses the matched fictional parcel",
+            expected_version=located.match.version,
+            actor=steward,
+        )
+        parcels.confirm(
+            application.id,
+            reason="seeded clean sample confirms the matched fictional parcel",
+            expected_version=approved.version,
+            actor=reviewer,
+        )
+        confirmed += 1
+    return confirmed
+
+
 def print_generated(results: list[IntakeSubmitResult]) -> None:
     """Print how many sample cases were created."""
     if not results:
@@ -215,6 +271,13 @@ def add_generated_cases(
                 count=args.generated,
                 seed=args.generated_seed,
                 settings=settings,
+            )
+            confirm_clean_generated_parcels(
+                session,
+                count=args.generated,
+                seed=args.generated_seed,
+                settings=settings,
+                results=generated,
             )
     except AcmeError as error:
         print(f"refusing to seed: {error.message}", file=sys.stderr)
@@ -337,6 +400,13 @@ def main(argv: list[str] | None = None) -> int:
                     count=args.generated,
                     seed=args.generated_seed,
                     settings=settings,
+                )
+                confirm_clean_generated_parcels(
+                    session,
+                    count=args.generated,
+                    seed=args.generated_seed,
+                    settings=settings,
+                    results=generated,
                 )
         except AcmeError as error:
             refusal = error.message

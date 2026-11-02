@@ -341,3 +341,8 @@ Defect found: the 8266 demo stopped during the full test run (likely a process-m
 - Before the template change, `uv run pytest tests/unit/test_portal_form.py::test_a_held_submit_returns_to_the_presubmit_panel -q` failed because the held response rendered a `data-testid="presubmit-panel"` element without an id.
 - After the template change, `uv run pytest tests/unit/test_portal_form.py -q` passed: 20 passed in 8.13s. It covers the held 422 response, the panel id, and the matching action fragment.
 - `tests/browser/test_presubmit_browser.py::test_a_held_submit_returns_to_the_presubmit_panel_in_the_viewport` was added but not run: browser execution is unavailable in this sandbox.
+## 2026-11-02 — Retest item 5 evidence
+
+- Before the seed change, the generated-demo regression failed with no approval recommendation. Direct database evidence showed one deny and four holds; all four hold rationales named G19 and the unconfirmed parcel.
+- After the change, `uv run pytest tests/integration/test_steward_assist_container_seed.py -q` passed: 2 passed in 10.99s. The new test seeds eight generated records, runs both agents as Agent Operator, verifies at least two approval recommendations, and verifies two confirmed parcel links.
+- `uv run pytest tests/unit/test_seed_wiring.py -q` passed: 18 passed in 21.99s. `uv run pytest tests/regression/test_protected_fixtures_unchanged.py -q` passed: 7 passed in 0.02s.

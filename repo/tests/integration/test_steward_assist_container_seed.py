@@ -28,7 +28,7 @@ from sqlalchemy import select
 
 from acme_city.app import create_app
 from acme_city.core.config import Settings
-from acme_city.persistence.models import registry
+from acme_city.persistence.models import gis, permit, registry
 from acme_city.persistence.models.steward_recommendation import StewardRecommendation
 from acme_city.persistence.session import SessionFactory
 from acme_city.ui.router import router as ui_router
@@ -61,8 +61,9 @@ def container_entrypoint() -> object:
     return module
 
 
-@pytest.fixture()
-def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def seed_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, generated_count: int = 0
+) -> str:
     """Return the database the container seed built."""
     # The seed keeps the state of the demonstration in the root of the
     # application: the record of the server, the state file and the evidence
@@ -77,10 +78,24 @@ def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setenv("ACME_SEED_PORT", str(free_port()))
     monkeypatch.setenv("ACME_SECRET_KEY", SECRET)
     monkeypatch.setenv("ACME_KEY_FILE", str(tmp_path / "missing.env"))
+    if generated_count:
+        monkeypatch.setenv("ACME_DEMO_GENERATED_COUNT", str(generated_count))
     # The seed runs the scripts of this checkout, not the installed package.
     monkeypatch.setenv("PYTHONPATH", str(SOURCE_ROOT))
     assert container_entrypoint().seed_demo() == 0
     return f"sqlite:///{database}"
+
+
+@pytest.fixture()
+def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Return the standard container demonstration database."""
+    return seed_database(tmp_path, monkeypatch)
+
+
+@pytest.fixture()
+def generated_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Return the seeded demo with the eight generated intake records."""
+    return seed_database(tmp_path, monkeypatch, generated_count=8)
 
 
 def choose(client: TestClient, actor_id: str) -> None:
@@ -154,5 +169,54 @@ def test_the_container_seed_shows_every_level_of_certainty(
                 if row.confidence == "high"
             }
             assert sure == {"ERP-BL-00710"}
+    finally:
+        factory.dispose()
+
+
+def test_generated_demo_includes_an_approval_recommendation(
+    generated_demo: str, tmp_path: Path
+) -> None:
+    """The seeded sample cases include clean, confirmed property records."""
+    settings = Settings.load(
+        environ={"ACME_DATABASE_URL": generated_demo, "ACME_SECRET_KEY": SECRET},
+        key_file=tmp_path / "missing.env",
+    )
+    app = create_app(settings)
+    app.include_router(ui_router)
+    generated_ids: set[str] = set()
+    with TestClient(app) as client:
+        choose(client, "persona_agent_operator")
+        for agent_key in ("intake", "adjudication"):
+            toggled = post(
+                client,
+                "agent.toggle",
+                {"agent_key": agent_key, "mode": "awake"},
+                f"/agent/{agent_key}",
+            )
+            assert toggled.status_code == 200, toggled.text
+            ran = post(client, f"agent.run.{agent_key}", {}, f"/agent/{agent_key}")
+            assert ran.status_code == 200, ran.text
+            assert ran.json()["status"] == "accepted", ran.text
+            if agent_key == "intake":
+                generated_ids = set(ran.json()["affected"])
+                assert len(generated_ids) == 8
+
+    factory = SessionFactory(generated_demo)
+    try:
+        with factory() as session:
+            recommendations = session.execute(
+                select(permit.Recommendation)
+                .where(permit.Recommendation.application_id.in_(generated_ids))
+            ).scalars().all()
+            outcomes = [
+                (row.proposed_outcome, row.rationale or "") for row in recommendations
+            ]
+            assert sum(outcome == "approve" for outcome, _reason in outcomes) >= 2, outcomes
+            matches = session.execute(
+                select(gis.ApplicationParcelMatch).where(
+                    gis.ApplicationParcelMatch.application_id.in_(generated_ids)
+                )
+            ).scalars().all()
+            assert sum(match.confirmed_at is not None for match in matches) >= 2
     finally:
         factory.dispose()

@@ -463,3 +463,8 @@ The parent (Claude Opus) re-ran all 10 gates on Muse's copy (passed), reviewed t
 - Cause confirmed: a rejected application returned the form with `data-server-held`, but the review panel had no id and the form action carried no fragment. A browser therefore restored the document at its top instead of at the Must fix and override controls.
 - The shared applicant-form template now gives the panel the stable `presubmit` id and posts every form to that anchor. The fragment is browser-side only, so the server paths for the live check and implicit `intent=update` remain unchanged.
 - Added server and browser regression coverage. The browser check is written but not run here because this sandbox cannot launch browsers.
+## 2026-11-02 — Retest item 5: generated approval recommendations
+
+- Investigation confirmed the reported mix. After the Agent Operator ran intake and adjudication on eight generated records, the reviewable recommendations were one deny and four holds. Each hold carried G19: `Cannot recommend yet: the parcel is not confirmed. Waiting on Data Steward.`
+- The generated records are created after the protected demo reset, so they are not fixture inputs used by D01–D11. The seed now carries the two `clean_approve` generated cases through the existing audited fictional Data Steward approval and Permit Reviewer confirmation flow. Their later intake run reuses that confirmed parcel link; all other generated cases stay on their existing paths.
+- No protected fixture, fixture hash, rule text, D outcome, or AT outcome changed.
