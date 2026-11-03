@@ -162,9 +162,11 @@
     <ul class="persona-list persona-cards" data-testid="persona-list">
       {% for persona in personas %}
       <li class="persona-card" data-testid="persona-card" title="{{ persona.summary }}">
-        {% if persona.icon %}<img class="persona-icon" src="{{ persona.icon }}" alt="" width="64" height="64" loading="lazy">{% endif %}
-        <div class="persona-text">
+        <div class="persona-head">
+          {% if persona.icon %}<img class="persona-icon" src="{{ persona.icon }}" alt="" width="64" height="64" loading="lazy">{% endif %}
           <h2 class="persona-name">{{ persona.label }}</h2>
+        </div>
+        <div class="persona-text">
           <p class="persona-line" data-testid="persona-line">{{ persona.line }}</p>
           <p class="persona-who visually-hidden" id="persona-who-{{ persona.actor_id }}">{{ persona.who }}</p>
           <p class="persona-does visually-hidden" id="persona-does-{{ persona.actor_id }}">{{ persona.does }}</p>

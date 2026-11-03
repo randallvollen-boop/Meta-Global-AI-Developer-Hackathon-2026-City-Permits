@@ -196,6 +196,25 @@ MERGED_BRANCHES_ADDED = (
     ".ws-section-body",
 )
 
+#: The landing (2026-11-03) made the persona selector compact on purpose:
+#: the icon of a persona stands beside its name, the cards are smaller and
+#: the rules that change the sizes are scoped to the landing screen, so
+#: every other page of the frame keeps the sizes it had.  No selector was
+#: removed.
+LANDING_COMPACT_ADDED = (
+    ".persona-head",
+    'body[data-screen="select"] main',
+    'body[data-screen="select"] .landing',
+    'body[data-screen="select"] .guide-path-cards',
+    'body[data-screen="select"] .card-b',
+    'body[data-screen="select"] #select-heading',
+    'body[data-screen="select"] #landing-paths-heading',
+    'body[data-screen="select"] .guide-path-list',
+    'body[data-screen="select"] .guide-path',
+    'body[data-screen="select"] .guide-path-title',
+    'body[data-screen="select"] .guide-path-line',
+)
+
 
 def _strip_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
@@ -302,6 +321,7 @@ def test_app_css_plus_insight_css_keeps_the_old_selector_list() -> None:
         + DESIGN_FIX_ADDED
         + DESIGN_FIX_2_ADDED
         + MERGED_BRANCHES_ADDED
+        + LANDING_COMPACT_ADDED
     )
     old = [selector for selector in old if selector not in removed]
     new = [selector for selector in new if selector not in removed and selector not in added]
